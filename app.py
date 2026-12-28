@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-Halzon v5.0 — پیام‌رسان + کلاس + آزمون + فایل + گروه + پشتیبانی + تبلیغات + مدیریت ورود
+کلام برتری‌ها v7.0 — نسخه نهایی با eventlet
 """
+
+import eventlet
+eventlet.monkey_patch()
 
 import os
 import sqlite3
@@ -14,7 +17,6 @@ from flask_socketio import SocketIO, join_room
 from werkzeug.security import generate_password_hash, check_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-# تغییر مسیرها به /data برای دائمی شدن روی Fly.io
 UPLOAD_DIR = '/data/uploads'
 SITE_DIR = '/data/sites'
 ADS_DIR = '/data/ads'
@@ -23,16 +25,17 @@ os.makedirs(SITE_DIR, exist_ok=True)
 os.makedirs(ADS_DIR, exist_ok=True)
 
 app = Flask(__name__)
-app.secret_key = "halzon-secret-2024"
+app.secret_key = "kalam-bartariha-secret-2024"
 app.config['UPLOAD_FOLDER'] = UPLOAD_DIR
 app.config['MAX_CONTENT_LENGTH'] = 200 * 1024 * 1024
 
+# استفاده از eventlet به درخواست شما
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
 
 DB = '/data/chat.db'
 ADMIN_USER = "admin"
 ADMIN_PASS = "1234"
-SITE_NAME = "کلام برتري ها"
+SITE_NAME = "کلام برتری‌ها"
 
 def init_db():
     conn = sqlite3.connect(DB)
@@ -173,7 +176,6 @@ def api_register():
     conn = db()
     ex = conn.execute("SELECT * FROM users WHERE phone=?", (ph,)).fetchone()
     
-    # سیستم قفل ورود: فقط کسانی که ادمین از قبل ساخته می‌تونن وارد بشن
     if not ex:
         conn.close()
         return jsonify(ok=False, msg='شما مجاز به ورود نیستید. با ادمین تماس بگیرید.'), 401
@@ -669,7 +671,7 @@ def admin_logout():
 def admin_check():
     return jsonify(ok=is_admin())
 
-# -- مدیریت دانش‌آموزان (جدید) --
+# -- مدیریت دانش‌آموزان --
 @app.route('/api/admin/students', methods=['GET', 'POST'])
 def admin_students():
     if not is_admin(): return jsonify(ok=False), 403
@@ -1151,6 +1153,10 @@ textarea.form-input{min-height:80px;resize:vertical}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--text-primary);color:var(--bg-primary);padding:12px 24px;border-radius:24px;font-size:13px;font-weight:500;z-index:200;animation:toastIn .3s ease-out}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+
+.mobile-close-btn { display: none; }
+.mobile-top-bar { display: none; }
+
 @media (max-width:768px){
   .app-container{grid-template-columns:1fr}
   .sidebar{display:none}
@@ -1164,6 +1170,27 @@ textarea.form-input{min-height:80px;resize:vertical}
   .ads-slide img{max-height:120px}
   .ads-grid{grid-template-columns:1fr 1fr;gap:8px}
   .ad-card img{height:100px}
+  
+  .mobile-close-btn { 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    width: 36px; 
+    height: 36px; 
+    background: var(--bg-secondary); 
+    border-radius: 50%; 
+    font-size: 18px; 
+    font-weight: bold; 
+    color: var(--danger); 
+    cursor: pointer; 
+  }
+  
+  .mobile-top-bar {
+    display: block; 
+    padding: 10px; 
+    background: var(--bg-primary); 
+    border-bottom: 1px solid var(--border);
+  }
 }
 .back-btn{display:none;width:36px;height:36px;align-items:center;justify-content:center;font-size:20px;border-radius:50%;cursor:pointer}
 .back-btn:hover{background:var(--bg-tertiary)}
@@ -1217,6 +1244,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <div class="sidebar-logo"><div class="logo-icon">📚</div><span>__SITE__</span></div>
 <div class="sidebar-actions">
 <button class="icon-btn" onclick="showAdsPage()" title="تبلیغات">📢</button>
+<button class="mobile-close-btn" onclick="document.getElementById('sidebar').classList.remove('mobile-show')" title="بستن">✕</button>
 <button class="icon-btn" onclick="doLogout()" title="خروج">🚪</button>
 </div>
 </div>
@@ -1234,6 +1262,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
 </aside>
 <main class="main-area" id="mainArea">
 <div id="adsBanner" class="ads-banner-container hidden"></div>
+
+<!-- دکمه منو دقیقاً در صفحه اصلی قرار داره، نه داخل سایدبار -->
+<div class="mobile-top-bar">
+    <button onclick="document.getElementById('sidebar').classList.add('mobile-show')" style="background: var(--accent); color: #fff; padding: 10px 20px; border-radius: 10px; font-size: 15px; font-weight: bold; width: 100%;">
+        ☰ منوی گفتگوها
+    </button>
+</div>
+
 <div class="empty-state" id="emptyState">
 <div class="icon">💬</div>
 <h3>به __SITE__ خوش آمدی</h3>
@@ -1342,6 +1378,12 @@ function toggleTheme(){
 }
 applyTheme();
 
+function closeMobileSidebar() {
+  if(window.innerWidth < 768) {
+    document.getElementById('sidebar').classList.remove('mobile-show');
+  }
+}
+
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function initials(fn,ln){return ((fn||' ')[0]+(ln||' ')[0]).trim()||'?';}
 function fmtTime(iso){if(!iso)return '';return new Date(iso).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});}
@@ -1414,6 +1456,7 @@ window.hideAds = () => {
   clearInterval(adsTimer);
 };
 window.showAdsPage = () => {
+  closeMobileSidebar();
   if(!adsCache.length){ toast('هنوز تبلیغی نیست'); return; }
   showPage(`<div class="page-card fade-in">
     <h2>📢 تبلیغات</h2>
@@ -1556,6 +1599,7 @@ window.renderSidebar = () => {
 };
 
 window.openChat = async (uid) => {
+  closeMobileSidebar();
   currentChatWith = uid;
   currentGroupId = null;
   const u = usersCache.find(x=>x.id === uid);
@@ -1575,7 +1619,6 @@ window.openChat = async (uid) => {
   renderSidebar();
   await loadMessages();
   document.getElementById('msgInput').focus();
-  if(window.innerWidth < 768) document.getElementById('sidebar').classList.remove('mobile-show');
 };
 
 async function loadMessages(){
@@ -1621,6 +1664,7 @@ function onMessage(m){
 }
 
 window.openGroup = async (gid) => {
+  closeMobileSidebar();
   currentGroupId = gid;
   currentChatWith = null;
   const g = groupsCache.find(x=>x.id === gid);
@@ -1643,7 +1687,6 @@ window.openGroup = async (gid) => {
   msgs.forEach(m=>appendGroupMessage(m,false));
   box.scrollTop = box.scrollHeight;
   document.getElementById('msgInput').focus();
-  if(window.innerWidth < 768) document.getElementById('sidebar').classList.remove('mobile-show');
 };
 
 function appendGroupMessage(m, scroll=true){
@@ -1758,6 +1801,7 @@ window.sendMedia = async (inp) => {
 };
 
 function showPage(html){
+  closeMobileSidebar();
   document.getElementById('emptyState').classList.add('hidden');
   document.getElementById('chatView').classList.add('hidden');
   const pv = document.getElementById('pageView');
@@ -2477,9 +2521,9 @@ def route_admin():
 # ═══════════ اجرا ═══════════
 if __name__ == '__main__':
     print("=" * 50)
-    print("  Halzon v5.0 آماده است")
+    print("  کلام برتری‌ها v7.0 آماده است")
     print("=" * 50)
     print("  http://localhost:5000/login")
     print("  http://localhost:5000/admin  (admin/1234)")
     print("=" * 50)
-    socketio.run(app, host='0.0.0.0', port=5000, debug=False)
+    socketio.run(app, host='0.0.0.0', port=8080, debug=False)
